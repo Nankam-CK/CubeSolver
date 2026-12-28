@@ -3,18 +3,16 @@
 <html lang="fr">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="theme-color" content="#101827">
 <title>CubeSolver 3×3</title>
 
 <style>
-* {
-  box-sizing: border-box;
-}
+* { box-sizing: border-box; }
 
 body {
   margin: 0;
-  padding: 18px;
+  padding: 16px;
   background: #101827;
   color: #f8fafc;
   font-family: Arial, sans-serif;
@@ -34,12 +32,113 @@ h1 {
 .subtitle {
   text-align: center;
   color: #aab7c8;
-  margin-bottom: 24px;
+  margin-bottom: 22px;
 }
 
-h2 {
-  font-size: 18px;
-  margin-top: 25px;
+h2 { font-size: 19px; }
+
+.card {
+  background: #1e293b;
+  padding: 16px;
+  border-radius: 13px;
+  margin: 14px 0;
+}
+
+.small {
+  color: #aab7c8;
+  font-size: 13px;
+  line-height: 1.6;
+}
+
+.progress {
+  height: 9px;
+  background: #334155;
+  border-radius: 10px;
+  overflow: hidden;
+  margin: 12px 0;
+}
+
+.progress-bar {
+  height: 100%;
+  width: 0%;
+  background: #60a5fa;
+  transition: width .25s;
+}
+
+.progress-label {
+  display: flex;
+  justify-content: space-between;
+  font-size: 13px;
+  color: #cbd5e1;
+}
+
+.face-indicators {
+  display: flex;
+  justify-content: center;
+  gap: 9px;
+  flex-wrap: wrap;
+  margin: 15px 0;
+}
+
+.indicator {
+  width: 37px;
+  height: 37px;
+  border-radius: 8px;
+  background: #334155;
+  border: 2px solid #475569;
+  display: grid;
+  place-items: center;
+  font-weight: bold;
+}
+
+.indicator.active {
+  border-color: #60a5fa;
+  background: #1d4ed8;
+}
+
+.indicator.done {
+  border-color: #22c55e;
+  background: #166534;
+}
+
+.instruction {
+  background: #172554;
+  border: 1px solid #3b82f6;
+  border-radius: 10px;
+  padding: 14px;
+  line-height: 1.6;
+  margin: 14px 0;
+}
+
+.instruction strong {
+  color: #93c5fd;
+}
+
+.face-title {
+  text-align: center;
+  font-size: 22px;
+  margin: 12px 0;
+}
+
+.grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 6px;
+  width: min(100%, 270px);
+  margin: 16px auto;
+}
+
+.cell {
+  aspect-ratio: 1;
+  border: 3px solid #475569;
+  border-radius: 8px;
+  background: #334155;
+  cursor: pointer;
+}
+
+.cell.center {
+  border: 3px solid white;
+  cursor: not-allowed;
 }
 
 .palette {
@@ -63,81 +162,43 @@ h2 {
   outline: 2px solid #60a5fa;
 }
 
-.faces {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 15px;
-}
-
-.face {
-  background: #1e293b;
-  padding: 12px;
-  border-radius: 12px;
-  text-align: center;
-}
-
-.face h3 {
-  margin: 0 0 10px;
-}
-
-.grid {
-  display: grid;
-  grid-template-columns: repeat(3, 1fr);
-  gap: 4px;
-  max-width: 180px;
-  margin: auto;
-}
-
-.cell {
-  width: 100%;
-  aspect-ratio: 1;
-  border: 2px solid #475569;
-  border-radius: 5px;
-  background: #334155;
-  cursor: pointer;
-}
-
-.cell.center {
-  border: 3px solid white;
-  cursor: not-allowed;
-}
-
-button {
-  -webkit-tap-highlight-color: transparent;
-}
-
-button:disabled {
-  opacity: 0.6;
-  cursor: not-allowed;
-}
-
 .actions {
   display: grid;
+  grid-template-columns: 1fr 1fr;
   gap: 10px;
-  margin-top: 22px;
+  margin-top: 18px;
 }
 
 .action-button {
-  border: none;
-  padding: 15px;
+  border: 0;
+  padding: 14px 10px;
   border-radius: 9px;
-  font-size: 16px;
+  font-size: 15px;
   font-weight: bold;
   cursor: pointer;
 }
 
-.solve {
+.primary {
   background: #2563eb;
   color: white;
 }
 
-.reset {
+.secondary {
   background: #334155;
   color: white;
 }
 
+.full {
+  grid-column: 1 / -1;
+}
+
+.action-button:disabled {
+  opacity: .45;
+  cursor: not-allowed;
+}
+
 .status {
-  margin-top: 18px;
+  margin-top: 16px;
   padding: 14px;
   border-radius: 9px;
   background: #1e293b;
@@ -145,34 +206,18 @@ button:disabled {
   overflow-wrap: anywhere;
 }
 
-.progress {
-  height: 7px;
-  background: #334155;
-  border-radius: 10px;
-  overflow: hidden;
-  margin-top: 12px;
-}
-
-.progress-bar {
-  width: 0%;
-  height: 100%;
-  background: #60a5fa;
-  transition: width .3s;
-}
-
 .solution {
-  margin-top: 20px;
+  display: none;
+  margin-top: 18px;
   padding: 15px;
   background: #1e293b;
   border-radius: 10px;
-  display: none;
 }
 
 .moves {
   display: flex;
   flex-wrap: wrap;
   gap: 8px;
-  margin-top: 12px;
 }
 
 .move {
@@ -182,16 +227,26 @@ button:disabled {
   font-weight: bold;
 }
 
-.small {
-  color: #94a3b8;
-  font-size: 13px;
-  line-height: 1.5;
+.manual-toggle {
+  text-align: center;
+  margin: 18px 0;
+}
+
+.manual-toggle button {
+  background: transparent;
+  border: 1px solid #64748b;
+  color: #cbd5e1;
+  padding: 10px 15px;
+  border-radius: 8px;
+}
+
+.manual-area {
+  display: none;
 }
 
 @media(max-width: 360px) {
   body { padding: 10px; }
-  .faces { gap: 8px; }
-  .face { padding: 8px; }
+  .card { padding: 11px; }
   .color-button { width: 38px; height: 38px; }
 }
 </style>
@@ -201,59 +256,171 @@ button:disabled {
 <div class="container">
 
 <h1>CubeSolver 3×3</h1>
-<p class="subtitle">Résous ton Rubik's Cube étape par étape</p>
+<p class="subtitle">Ton assistant personnel pour résoudre le Rubik's Cube</p>
 
-<h2>1. Choisis une couleur</h2>
-<p class="small">
-Sélectionne une couleur puis touche les cases correspondantes.
-Les centres sont automatiquement verrouillés.
-</p>
+<section class="card">
+  <h2>Découvrons ton cube !</h2>
+  <p class="small">
+    Nous allons remplir les six faces de ton cube, une par une.
+    Suis simplement les instructions et touche les cases pour
+    indiquer leurs couleurs.
+  </p>
 
-<div class="palette" id="palette"></div>
+  <div class="progress-label">
+    <span id="stepLabel">Face 1 sur 6</span>
+    <span id="percentLabel">17 %</span>
+  </div>
 
-<h2>2. Renseigne les six faces</h2>
-<div class="faces" id="faces"></div>
-
-<div class="actions">
-  <button class="action-button solve" id="solveButton">
-    RÉSOUDRE LE RUBIK'S CUBE
-  </button>
-
-  <button class="action-button reset" id="resetButton">
-    Réinitialiser le cube
-  </button>
-</div>
-
-<div class="status" id="status">
-  En attente de la saisie du cube.
   <div class="progress">
     <div class="progress-bar" id="progressBar"></div>
   </div>
+
+  <div class="face-indicators" id="indicators"></div>
+</section>
+
+<section class="card" id="guide">
+  <div class="face-title" id="faceTitle">1. Face du haut</div>
+
+  <div class="instruction">
+    <strong>Comment positionner ton cube ?</strong>
+    <p id="instructionText"></p>
+    <p class="small" id="orientationHint"></p>
+  </div>
+
+  <p class="small" style="text-align:center">
+    Choisis une couleur, puis touche les cases correspondantes.
+    La case centrale est déjà renseignée.
+  </p>
+
+  <div class="palette" id="palette"></div>
+
+  <div class="grid" id="faceGrid"></div>
+
+  <p class="small" id="faceCount" style="text-align:center"></p>
+
+  <div class="actions">
+    <button class="action-button secondary" id="previousButton">
+      ← Précédent
+    </button>
+
+    <button class="action-button primary" id="nextButton">
+      Suivant →
+    </button>
+  </div>
+</section>
+
+<section class="card" id="finalArea" style="display:none">
+  <h2>Les six faces sont renseignées !</h2>
+  <p class="small">
+    Nous allons maintenant vérifier les couleurs et la configuration
+    physique de ton cube avant de chercher une solution.
+  </p>
+  <button class="action-button primary full" id="solveButton">
+    RÉSOUDRE MON RUBIK'S CUBE
+  </button>
+  <button class="action-button secondary full" id="editButton"
+    style="margin-top:10px">
+    Modifier les faces
+  </button>
+</section>
+
+<div class="manual-toggle">
+  <button id="manualToggle">
+    Afficher le récapitulatif des six faces
+  </button>
 </div>
 
-<div class="solution" id="solution">
+<section class="card manual-area" id="manualArea">
+  <h2>Récapitulatif</h2>
+  <p class="small">
+    Tu peux toucher une face pour revenir à son étape et la modifier.
+  </p>
+  <div id="allFaces"></div>
+</section>
+
+<div class="status" id="status">
+  En attente de la saisie du cube.
+</div>
+
+<div class="progress">
+  <div class="progress-bar" id="solveProgress"></div>
+</div>
+
+<section class="solution" id="solution">
   <h2>Solution trouvée !</h2>
   <p id="solutionInfo"></p>
   <div class="moves" id="moves"></div>
   <p class="small">
-    Respecte l'ordre des mouvements. Chaque symbole correspond
-    à une rotation d'une face du cube.
+    Respecte l'ordre des mouvements. Une apostrophe indique
+    une rotation inverse et le chiffre 2 indique un demi-tour.
   </p>
-</div>
+</section>
 
 </div>
 
 <script>
 "use strict";
 
-// Faces du cube et couleurs de leurs centres.
+// Les faces sont présentées dans l'ordre attendu par CubeJS.
 const faces = [
-  { id: "U", name: "Haut", color: "W" },
-  { id: "R", name: "Droite", color: "R" },
-  { id: "F", name: "Avant", color: "G" },
-  { id: "D", name: "Bas", color: "Y" },
-  { id: "L", name: "Gauche", color: "O" },
-  { id: "B", name: "Arrière", color: "B" }
+  {
+    id: "U",
+    name: "Haut",
+    color: "W",
+    title: "1. Face du haut",
+    instruction:
+      "Place le blanc au-dessus du cube. Garde le vert devant toi. " +
+      "Regarde directement la face blanche depuis le dessus.",
+    hint: "Le côté vert doit être en bas de ta grille."
+  },
+  {
+    id: "R",
+    name: "Droite",
+    color: "R",
+    title: "2. Face de droite",
+    instruction:
+      "Garde le blanc en haut et le vert devant. Tourne le cube " +
+      "pour regarder directement sa face rouge de droite.",
+    hint: "Le côté vert doit être à gauche de ta grille."
+  },
+  {
+    id: "F",
+    name: "Avant",
+    color: "G",
+    title: "3. Face avant",
+    instruction:
+      "Place la face verte devant tes yeux. Garde le blanc au-dessus " +
+      "du cube et regarde directement la face verte.",
+    hint: "Le blanc doit être en haut de ta grille."
+  },
+  {
+    id: "D",
+    name: "Bas",
+    color: "Y",
+    title: "4. Face du bas",
+    instruction:
+      "Regarde directement le dessous du cube. Le blanc se trouve " +
+      "sur la face opposée au jaune.",
+    hint: "Le côté vert doit être en haut de ta grille."
+  },
+  {
+    id: "L",
+    name: "Gauche",
+    color: "O",
+    title: "5. Face de gauche",
+    instruction:
+      "Regarde directement la face orange située à gauche du cube.",
+    hint: "Le côté vert doit être à droite de ta grille."
+  },
+  {
+    id: "B",
+    name: "Arrière",
+    color: "B",
+    title: "6. Face arrière",
+    instruction:
+      "Tourne le cube pour regarder directement sa face bleue arrière.",
+    hint: "Le côté rouge doit être à gauche de ta grille."
+  }
 ];
 
 const colors = {
@@ -275,154 +442,224 @@ const colorToFace = {
 };
 
 const cube = {};
-
-let selectedColor = "W";
-let worker = null;
-let isSolving = false;
-let solveTimeout = null;
-
-const palette = document.getElementById("palette");
-const facesContainer = document.getElementById("faces");
-const statusBox = document.getElementById("status");
-const progressBar = document.getElementById("progressBar");
-const solutionBox = document.getElementById("solution");
-const solveButton = document.getElementById("solveButton");
-const resetButton = document.getElementById("resetButton");
-
-// Initialisation des six faces.
 faces.forEach(face => {
   cube[face.id] = Array(9).fill("");
   cube[face.id][4] = face.color;
 });
 
-// Création de la palette.
-Object.keys(colors).forEach(color => {
-  const button = document.createElement("button");
+let currentStep = 0;
+let selectedColor = "W";
+let worker = null;
+let isSolving = false;
+let solveTimeout = null;
 
-  button.className = "color-button";
-  button.style.background = colors[color].hex;
-  button.title = colors[color].name;
-  button.setAttribute("aria-label", colors[color].name);
+const $ = id => document.getElementById(id);
 
-  if (color === selectedColor) {
-    button.classList.add("selected");
-  }
+const palette = $("palette");
+const faceGrid = $("faceGrid");
+const statusBox = $("status");
+const solveProgress = $("solveProgress");
+const solutionBox = $("solution");
 
-  button.addEventListener("click", () => {
-    if (isSolving) return;
+function setStatus(message) {
+  statusBox.textContent = message;
+}
 
-    selectedColor = color;
+function countFilled(faceId) {
+  return cube[faceId].filter(Boolean).length;
+}
 
-    document.querySelectorAll(".color-button").forEach(btn => {
-      btn.classList.remove("selected");
-    });
+function drawPalette() {
+  palette.innerHTML = "";
 
-    button.classList.add("selected");
-  });
+  Object.keys(colors).forEach(color => {
+    const button = document.createElement("button");
+    button.type = "button";
+    button.className = "color-button";
+    button.style.background = colors[color].hex;
+    button.title = colors[color].name;
+    button.setAttribute("aria-label", colors[color].name);
 
-  palette.appendChild(button);
-});
-
-// Dessin des six faces.
-function drawFaces() {
-  facesContainer.innerHTML = "";
-
-  faces.forEach(face => {
-    const faceBox = document.createElement("div");
-    faceBox.className = "face";
-
-    const title = document.createElement("h3");
-    title.textContent = face.name;
-
-    const grid = document.createElement("div");
-    grid.className = "grid";
-
-    for (let i = 0; i < 9; i++) {
-      const cell = document.createElement("button");
-      cell.className = "cell";
-      cell.type = "button";
-
-      if (i === 4) {
-        cell.classList.add("center");
-        cell.disabled = true;
-        cell.title = "Centre verrouillé";
-      }
-
-      const currentColor = cube[face.id][i];
-
-      if (currentColor) {
-        cell.style.background = colors[currentColor].hex;
-      }
-
-      if (i !== 4) {
-        cell.addEventListener("click", () => {
-          if (isSolving) return;
-
-          cube[face.id][i] = selectedColor;
-          cell.style.background = colors[selectedColor].hex;
-
-          solutionBox.style.display = "none";
-          setStatus("Cube modifié. Prêt pour une nouvelle résolution.");
-          progressBar.style.width = "0%";
-        });
-      }
-
-      grid.appendChild(cell);
+    if (selectedColor === color) {
+      button.classList.add("selected");
     }
 
-    faceBox.appendChild(title);
-    faceBox.appendChild(grid);
-    facesContainer.appendChild(faceBox);
+    button.addEventListener("click", () => {
+      if (isSolving) return;
+      selectedColor = color;
+      drawPalette();
+    });
+
+    palette.appendChild(button);
   });
 }
 
-drawFaces();
+function drawIndicators() {
+  const container = $("indicators");
+  container.innerHTML = "";
 
-// Affichage du statut.
-function setStatus(message) {
-  statusBox.firstChild.textContent = message;
+  faces.forEach((face, index) => {
+    const indicator = document.createElement("div");
+    indicator.className = "indicator";
+    indicator.textContent = face.id;
+
+    if (countFilled(face.id) === 9) {
+      indicator.classList.add("done");
+    }
+
+    if (index === currentStep) {
+      indicator.classList.add("active");
+    }
+
+    container.appendChild(indicator);
+  });
 }
 
-// Réinitialisation.
-function resetCube() {
+function drawCurrentFace() {
+  const face = faces[currentStep];
+
+  $("faceTitle").textContent = face.title;
+  $("instructionText").textContent = face.instruction;
+  $("orientationHint").textContent = face.hint;
+
+  $("stepLabel").textContent =
+    "Face " + (currentStep + 1) + " sur 6";
+
+  const percent = Math.round(((currentStep + 1) / 6) * 100);
+  $("percentLabel").textContent = percent + " %";
+  $("progressBar").style.width = percent + "%";
+
+  faceGrid.innerHTML = "";
+
+  for (let i = 0; i < 9; i++) {
+    const cell = document.createElement("button");
+    cell.type = "button";
+    cell.className = "cell";
+
+    const color = cube[face.id][i];
+
+    if (color) {
+      cell.style.background = colors[color].hex;
+    }
+
+    if (i === 4) {
+      cell.classList.add("center");
+      cell.disabled = true;
+      cell.title = "Centre verrouillé";
+    } else {
+      cell.addEventListener("click", () => {
+        if (isSolving) return;
+
+        cube[face.id][i] = selectedColor;
+        solutionBox.style.display = "none";
+
+        drawCurrentFace();
+        drawIndicators();
+        drawAllFaces();
+
+        setStatus(
+          "Couleur enregistrée : " + colors[selectedColor].name
+        );
+      });
+    }
+
+    faceGrid.appendChild(cell);
+  }
+
+  $("faceCount").textContent =
+    countFilled(face.id) + " cases renseignées sur 9.";
+
+  $("previousButton").disabled = currentStep === 0;
+
+  $("nextButton").textContent =
+    currentStep === 5 ? "Terminer ✓" : "Suivant →";
+
+  drawIndicators();
+}
+
+function drawAllFaces() {
+  const container = $("allFaces");
+  container.innerHTML = "";
+
+  faces.forEach((face, index) => {
+    const button = document.createElement("button");
+    button.type = "button";
+    button.className = "action-button secondary full";
+    button.style.margin = "5px 0";
+
+    button.textContent =
+      face.name + " — " + countFilled(face.id) + "/9 cases";
+
+    button.addEventListener("click", () => {
+      if (isSolving) return;
+      currentStep = index;
+      showGuide();
+    });
+
+    container.appendChild(button);
+  });
+}
+
+function showGuide() {
+  $("guide").style.display = "block";
+  $("finalArea").style.display = "none";
+  drawPalette();
+  drawCurrentFace();
+  drawAllFaces();
+}
+
+function showFinalArea() {
+  $("guide").style.display = "none";
+  $("finalArea").style.display = "block";
+  drawAllFaces();
+}
+
+$("previousButton").addEventListener("click", () => {
+  if (currentStep > 0 && !isSolving) {
+    currentStep--;
+    showGuide();
+  }
+});
+
+$("nextButton").addEventListener("click", () => {
   if (isSolving) return;
 
-  faces.forEach(face => {
-    cube[face.id] = Array(9).fill("");
-    cube[face.id][4] = face.color;
-  });
+  const face = faces[currentStep];
 
-  drawFaces();
+  if (countFilled(face.id) !== 9) {
+    setStatus(
+      "Il manque encore des cases sur la face " + face.name + "."
+    );
+    return;
+  }
 
-  solutionBox.style.display = "none";
-  progressBar.style.width = "0%";
+  if (currentStep < 5) {
+    currentStep++;
+    showGuide();
+  } else {
+    showFinalArea();
+    setStatus("Les six faces sont renseignées. Vérifions ton cube.");
+  }
+});
 
-  setStatus("Cube réinitialisé. Tu peux recommencer.");
-}
+$("editButton").addEventListener("click", () => {
+  currentStep = 0;
+  showGuide();
+});
 
-resetButton.addEventListener("click", resetCube);
+$("manualToggle").addEventListener("click", () => {
+  const area = $("manualArea");
+  const visible = area.style.display === "block";
+  area.style.display = visible ? "none" : "block";
 
-// Conversion vers le format attendu par CubeJS.
-// Ordre obligatoire : U R F D L B.
-function getFaceletString() {
-  return ["U", "R", "F", "D", "L", "B"]
-    .map(face =>
-      cube[face]
-        .map(color => colorToFace[color] || "_")
-        .join("")
-    )
-    .join("");
-}
+  $("manualToggle").textContent = visible
+    ? "Afficher le récapitulatif des six faces"
+    : "Masquer le récapitulatif";
+});
 
-// Vérification des couleurs et des centres.
 function validateCube() {
   const counts = {
-    W: 0,
-    R: 0,
-    G: 0,
-    Y: 0,
-    O: 0,
-    B: 0
+    W: 0, R: 0, G: 0, Y: 0, O: 0, B: 0
   };
 
   for (const face of faces) {
@@ -441,55 +678,57 @@ function validateCube() {
   for (const color of Object.keys(counts)) {
     if (counts[color] !== 9) {
       return "La couleur " + colors[color].name +
-        " apparaît " + counts[color] +
-        " fois au lieu de 9.";
+        " apparaît " + counts[color] + " fois au lieu de 9.";
     }
   }
 
   for (const face of faces) {
     if (cube[face.id][4] !== face.color) {
-      return "Le centre de la face " + face.name +
-        " est incorrect.";
+      return "Le centre de la face " + face.name + " est incorrect.";
     }
   }
 
   return null;
 }
 
-// Création ou réutilisation du Worker.
+function getFaceletString() {
+  return ["U", "R", "F", "D", "L", "B"]
+    .map(face =>
+      cube[face]
+        .map(color => colorToFace[color] || "_")
+        .join("")
+    )
+    .join("");
+}
+
 function createWorker() {
   if (!worker) {
     worker = new Worker("./solver-worker.js");
   }
-
   return worker;
 }
 
-// Affichage des mouvements.
 function displaySolution(algorithm) {
   const moves = algorithm.trim()
     ? algorithm.trim().split(/\s+/)
     : [];
 
-  document.getElementById("solutionInfo").textContent =
+  $("solutionInfo").textContent =
     moves.length + " mouvement(s) pour résoudre le cube.";
 
-  const movesContainer = document.getElementById("moves");
-  movesContainer.innerHTML = "";
+  const container = $("moves");
+  container.innerHTML = "";
 
   moves.forEach((move, index) => {
     const element = document.createElement("span");
-
     element.className = "move";
     element.textContent = (index + 1) + ". " + move;
-
-    movesContainer.appendChild(element);
+    container.appendChild(element);
   });
 
   solutionBox.style.display = "block";
 }
 
-// Nettoyage de fin de calcul.
 function finishSolving() {
   if (solveTimeout !== null) {
     clearTimeout(solveTimeout);
@@ -497,14 +736,11 @@ function finishSolving() {
   }
 
   isSolving = false;
-
-  solveButton.disabled = false;
-  resetButton.disabled = false;
-
-  solveButton.textContent = "RÉSOUDRE LE RUBIK'S CUBE";
+  $("solveButton").disabled = false;
+  $("solveButton").textContent = "RÉSOUDRE MON RUBIK'S CUBE";
+  $("editButton").disabled = false;
 }
 
-// Gestion d'une erreur du Worker.
 function handleWorkerError(currentWorker, message) {
   if (worker !== currentWorker) return;
 
@@ -520,7 +756,6 @@ function handleWorkerError(currentWorker, message) {
   finishSolving();
 }
 
-// Lancement de la résolution.
 function solveCube() {
   if (isSolving) return;
 
@@ -534,12 +769,11 @@ function solveCube() {
   isSolving = true;
   solutionBox.style.display = "none";
 
-  solveButton.disabled = true;
-  resetButton.disabled = true;
+  $("solveButton").disabled = true;
+  $("editButton").disabled = true;
+  $("solveButton").textContent = "CALCUL EN COURS...";
 
-  solveButton.textContent = "CALCUL EN COURS...";
-
-  progressBar.style.width = "10%";
+  solveProgress.style.width = "10%";
   setStatus("Démarrage du moteur de résolution...");
 
   let currentWorker;
@@ -548,24 +782,18 @@ function solveCube() {
     currentWorker = createWorker();
   } catch (error) {
     worker = null;
-
     setStatus(
-      "❌ Impossible de démarrer le moteur. " +
-      "Vérifie que solver-worker.js est présent à la racine " +
-      "du projet et que tu utilises GitHub Pages."
+      "❌ Impossible de démarrer le moteur. Vérifie que " +
+      "solver-worker.js est à la racine du projet."
     );
-
     finishSolving();
     return;
   }
 
-  // Protection contre un calcul anormalement long.
-  // Ce délai n'est pas une mesure de la connexion Internet.
   solveTimeout = setTimeout(() => {
     handleWorkerError(
       currentWorker,
-      "Le calcul dépasse le délai de sécurité de 3 minutes. " +
-      "Le moteur a été arrêté. Vérifie la configuration du cube."
+      "Le calcul dépasse le délai de sécurité de 3 minutes."
     );
   }, 180000);
 
@@ -573,14 +801,13 @@ function solveCube() {
     if (worker !== currentWorker) return;
 
     const data = event.data;
-
     if (!data || typeof data !== "object") return;
 
     if (data.type === "status") {
       setStatus(data.message);
 
       if (typeof data.progress === "number") {
-        progressBar.style.width =
+        solveProgress.style.width =
           Math.max(0, Math.min(100, data.progress)) + "%";
       }
     }
@@ -591,13 +818,9 @@ function solveCube() {
         solveTimeout = null;
       }
 
-      progressBar.style.width = "100%";
-
+      solveProgress.style.width = "100%";
       setStatus("✅ Solution calculée avec succès !");
-
       displaySolution(data.solution);
-
-      // Le Worker reste actif pour conserver les tables de calcul.
       finishSolving();
     }
 
@@ -612,8 +835,8 @@ function solveCube() {
   currentWorker.onerror = event => {
     handleWorkerError(
       currentWorker,
-      "Erreur du moteur en arrière-plan. " +
-      (event.message || "Vérifie les fichiers et la bibliothèque CubeJS.")
+      "Erreur du moteur : " +
+      (event.message || "vérifie les fichiers du projet.")
     );
   };
 
@@ -624,15 +847,15 @@ function solveCube() {
     );
   };
 
-  // Envoi des 54 cases au moteur.
   currentWorker.postMessage({
     type: "solve",
     facelets: getFaceletString()
   });
 }
 
-solveButton.addEventListener("click", solveCube);
+$("solveButton").addEventListener("click", solveCube);
 
+showGuide();
 </script>
 </body>
 </html>
