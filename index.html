@@ -1042,7 +1042,9 @@ function getFaceletString() {
 
 function createWorker() {
   if (!worker) {
-    worker = new Worker("./solver-worker.js");
+    worker = new Worker(
+      "./solver-worker.js?v=20261228-2"
+    );
   }
 
   return worker;
@@ -1130,8 +1132,8 @@ function solveCube() {
   // Construction de la configuration envoyée au moteur.
   const facelets = getFaceletString();
 
-  // DIAGNOSTIC TEMPORAIRE :
-  // Affiche les 54 lettres réellement transmises à CubeJS.
+  // DIAGNOSTIC :
+  // Affiche les 54 lettres réellement transmises au moteur.
   alert(
     "Configuration envoyée au moteur :\n\n" +
     facelets +
