@@ -106,6 +106,11 @@ button {
   -webkit-tap-highlight-color: transparent;
 }
 
+button:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
 .actions {
   display: grid;
   gap: 10px;
@@ -241,7 +246,7 @@ Les centres sont automatiquement verrouillés.
 <script>
 "use strict";
 
-// Correspondance entre les faces et leurs couleurs.
+// Faces du cube et couleurs de leurs centres.
 const faces = [
   { id: "U", name: "Haut", color: "W" },
   { id: "R", name: "Droite", color: "R" },
@@ -260,18 +265,31 @@ const colors = {
   B: { name: "Bleu", hex: "#3b82f6" }
 };
 
+const colorToFace = {
+  W: "U",
+  R: "R",
+  G: "F",
+  Y: "D",
+  O: "L",
+  B: "B"
+};
+
 const cube = {};
+
 let selectedColor = "W";
 let worker = null;
 let isSolving = false;
+let solveTimeout = null;
 
 const palette = document.getElementById("palette");
 const facesContainer = document.getElementById("faces");
 const statusBox = document.getElementById("status");
 const progressBar = document.getElementById("progressBar");
 const solutionBox = document.getElementById("solution");
+const solveButton = document.getElementById("solveButton");
+const resetButton = document.getElementById("resetButton");
 
-// Initialisation des faces.
+// Initialisation des six faces.
 faces.forEach(face => {
   cube[face.id] = Array(9).fill("");
   cube[face.id][4] = face.color;
@@ -280,6 +298,7 @@ faces.forEach(face => {
 // Création de la palette.
 Object.keys(colors).forEach(color => {
   const button = document.createElement("button");
+
   button.className = "color-button";
   button.style.background = colors[color].hex;
   button.title = colors[color].name;
@@ -290,6 +309,8 @@ Object.keys(colors).forEach(color => {
   }
 
   button.addEventListener("click", () => {
+    if (isSolving) return;
+
     selectedColor = color;
 
     document.querySelectorAll(".color-button").forEach(btn => {
@@ -302,7 +323,7 @@ Object.keys(colors).forEach(color => {
   palette.appendChild(button);
 });
 
-// Création des six grilles.
+// Dessin des six faces.
 function drawFaces() {
   facesContainer.innerHTML = "";
 
@@ -319,6 +340,7 @@ function drawFaces() {
     for (let i = 0; i < 9; i++) {
       const cell = document.createElement("button");
       cell.className = "cell";
+      cell.type = "button";
 
       if (i === 4) {
         cell.classList.add("center");
@@ -334,9 +356,14 @@ function drawFaces() {
 
       if (i !== 4) {
         cell.addEventListener("click", () => {
+          if (isSolving) return;
+
           cube[face.id][i] = selectedColor;
           cell.style.background = colors[selectedColor].hex;
+
           solutionBox.style.display = "none";
+          setStatus("Cube modifié. Prêt pour une nouvelle résolution.");
+          progressBar.style.width = "0%";
         });
       }
 
@@ -351,8 +378,15 @@ function drawFaces() {
 
 drawFaces();
 
+// Affichage du statut.
+function setStatus(message) {
+  statusBox.firstChild.textContent = message;
+}
+
 // Réinitialisation.
 function resetCube() {
+  if (isSolving) return;
+
   faces.forEach(face => {
     cube[face.id] = Array(9).fill("");
     cube[face.id][4] = face.color;
@@ -366,33 +400,36 @@ function resetCube() {
   setStatus("Cube réinitialisé. Tu peux recommencer.");
 }
 
-document.getElementById("resetButton").addEventListener("click", resetCube);
+resetButton.addEventListener("click", resetCube);
 
-// Affichage des messages.
-function setStatus(message) {
-  statusBox.firstChild.textContent = message;
-}
-
-// Construction de la chaîne de 54 cases.
+// Conversion vers le format attendu par CubeJS.
 // Ordre obligatoire : U R F D L B.
 function getFaceletString() {
   return ["U", "R", "F", "D", "L", "B"]
-    .map(face => cube[face].join(""))
+    .map(face =>
+      cube[face]
+        .map(color => colorToFace[color] || "_")
+        .join("")
+    )
     .join("");
 }
 
-// Vérification des couleurs.
+// Vérification des couleurs et des centres.
 function validateCube() {
   const counts = {
-    W: 0, R: 0, G: 0,
-    Y: 0, O: 0, B: 0
+    W: 0,
+    R: 0,
+    G: 0,
+    Y: 0,
+    O: 0,
+    B: 0
   };
 
   for (const face of faces) {
     for (let i = 0; i < 9; i++) {
       const color = cube[face.id][i];
 
-      if (!color) {
+      if (!color || !Object.prototype.hasOwnProperty.call(counts, color)) {
         return "Il manque une ou plusieurs cases sur la face " +
           face.name + ".";
       }
@@ -409,7 +446,6 @@ function validateCube() {
     }
   }
 
-  // Vérification des centres.
   for (const face of faces) {
     if (cube[face.id][4] !== face.color) {
       return "Le centre de la face " + face.name +
@@ -420,17 +456,16 @@ function validateCube() {
   return null;
 }
 
-// Création du moteur en arrière-plan.
+// Création ou réutilisation du Worker.
 function createWorker() {
-  if (worker) {
-    worker.terminate();
-    worker = null;
+  if (!worker) {
+    worker = new Worker("./solver-worker.js");
   }
 
-  return new Worker("./solver-worker.js");
+  return worker;
 }
 
-// Affichage de la solution.
+// Affichage des mouvements.
 function displaySolution(algorithm) {
   const moves = algorithm.trim()
     ? algorithm.trim().split(/\s+/)
@@ -444,16 +479,49 @@ function displaySolution(algorithm) {
 
   moves.forEach((move, index) => {
     const element = document.createElement("span");
+
     element.className = "move";
     element.textContent = (index + 1) + ". " + move;
+
     movesContainer.appendChild(element);
   });
 
   solutionBox.style.display = "block";
 }
 
+// Nettoyage de fin de calcul.
+function finishSolving() {
+  if (solveTimeout !== null) {
+    clearTimeout(solveTimeout);
+    solveTimeout = null;
+  }
+
+  isSolving = false;
+
+  solveButton.disabled = false;
+  resetButton.disabled = false;
+
+  solveButton.textContent = "RÉSOUDRE LE RUBIK'S CUBE";
+}
+
+// Gestion d'une erreur du Worker.
+function handleWorkerError(currentWorker, message) {
+  if (worker !== currentWorker) return;
+
+  if (solveTimeout !== null) {
+    clearTimeout(solveTimeout);
+    solveTimeout = null;
+  }
+
+  currentWorker.terminate();
+  worker = null;
+
+  setStatus("❌ " + message);
+  finishSolving();
+}
+
 // Lancement de la résolution.
-async function solveCube() {
+function solveCube() {
   if (isSolving) return;
 
   const error = validateCube();
@@ -466,93 +534,104 @@ async function solveCube() {
   isSolving = true;
   solutionBox.style.display = "none";
 
-  const solveButton = document.getElementById("solveButton");
   solveButton.disabled = true;
+  resetButton.disabled = true;
+
   solveButton.textContent = "CALCUL EN COURS...";
 
   progressBar.style.width = "10%";
   setStatus("Démarrage du moteur de résolution...");
 
+  let currentWorker;
+
   try {
-    worker = createWorker();
+    currentWorker = createWorker();
   } catch (error) {
+    worker = null;
+
     setStatus(
-      "❌ Impossible de démarrer le moteur en arrière-plan. " +
-      "Vérifie que solver-worker.js est à la racine du projet " +
-      "et que la page est ouverte depuis GitHub Pages."
+      "❌ Impossible de démarrer le moteur. " +
+      "Vérifie que solver-worker.js est présent à la racine " +
+      "du projet et que tu utilises GitHub Pages."
     );
+
     finishSolving();
     return;
   }
 
-  const currentWorker = worker;
-
-  const timeout = setTimeout(() => {
-    if (worker === currentWorker) {
-      setStatus(
-        "⏳ Le calcul prend trop de temps. " +
-        "Vérifie ta connexion Internet puis réessaie."
-      );
-      currentWorker.terminate();
-      worker = null;
-      finishSolving();
-    }
+  // Protection contre un calcul anormalement long.
+  // Ce délai n'est pas une mesure de la connexion Internet.
+  solveTimeout = setTimeout(() => {
+    handleWorkerError(
+      currentWorker,
+      "Le calcul dépasse le délai de sécurité de 3 minutes. " +
+      "Le moteur a été arrêté. Vérifie la configuration du cube."
+    );
   }, 180000);
 
   currentWorker.onmessage = event => {
+    if (worker !== currentWorker) return;
+
     const data = event.data;
+
+    if (!data || typeof data !== "object") return;
 
     if (data.type === "status") {
       setStatus(data.message);
-      progressBar.style.width = data.progress + "%";
+
+      if (typeof data.progress === "number") {
+        progressBar.style.width =
+          Math.max(0, Math.min(100, data.progress)) + "%";
+      }
     }
 
     if (data.type === "success") {
-      clearTimeout(timeout);
+      if (solveTimeout !== null) {
+        clearTimeout(solveTimeout);
+        solveTimeout = null;
+      }
+
       progressBar.style.width = "100%";
+
       setStatus("✅ Solution calculée avec succès !");
+
       displaySolution(data.solution);
-      currentWorker.terminate();
-      worker = null;
+
+      // Le Worker reste actif pour conserver les tables de calcul.
       finishSolving();
     }
 
     if (data.type === "error") {
-      clearTimeout(timeout);
-      setStatus("❌ " + data.message);
-      currentWorker.terminate();
-      worker = null;
-      finishSolving();
+      handleWorkerError(
+        currentWorker,
+        data.message || "Erreur inconnue du moteur."
+      );
     }
   };
 
-  currentWorker.onerror = () => {
-    clearTimeout(timeout);
-    setStatus(
-      "❌ Erreur du moteur. Vérifie la connexion Internet, " +
-      "les fichiers et les scripts de la bibliothèque."
+  currentWorker.onerror = event => {
+    handleWorkerError(
+      currentWorker,
+      "Erreur du moteur en arrière-plan. " +
+      (event.message || "Vérifie les fichiers et la bibliothèque CubeJS.")
     );
-    currentWorker.terminate();
-    worker = null;
-    finishSolving();
   };
 
+  currentWorker.onmessageerror = () => {
+    handleWorkerError(
+      currentWorker,
+      "Impossible de lire la réponse du moteur."
+    );
+  };
+
+  // Envoi des 54 cases au moteur.
   currentWorker.postMessage({
     type: "solve",
     facelets: getFaceletString()
   });
 }
 
-function finishSolving() {
-  isSolving = false;
-
-  const solveButton = document.getElementById("solveButton");
-  solveButton.disabled = false;
-  solveButton.textContent = "RÉSOUDRE LE RUBIK'S CUBE";
-}
-
-document.getElementById("solveButton")
-  .addEventListener("click", solveCube);
+solveButton.addEventListener("click", solveCube);
 
 </script>
 </body>
