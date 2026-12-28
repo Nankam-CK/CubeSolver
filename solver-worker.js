@@ -21,15 +21,12 @@ function sendStatus(message, progress) {
   });
 }
 
-// Vérifie qu'un tableau contient une permutation valide.
 function isValidPermutation(values, size) {
   if (!Array.isArray(values) && !ArrayBuffer.isView(values)) {
     return false;
   }
 
-  if (values.length !== size) {
-    return false;
-  }
+  if (values.length !== size) return false;
 
   const seen = new Set();
 
@@ -49,7 +46,6 @@ function isValidPermutation(values, size) {
   return seen.size === size;
 }
 
-// Calcule la parité d'une permutation.
 function permutationParity(values) {
   let inversions = 0;
 
@@ -64,7 +60,6 @@ function permutationParity(values) {
   return inversions % 2;
 }
 
-// Vérification physique du cube.
 function validatePhysicalCube(cube) {
   const state = cube.toJSON();
 
@@ -73,36 +68,29 @@ function validatePhysicalCube(cube) {
   const ep = Array.from(state.ep);
   const eo = Array.from(state.eo);
 
-  // Vérification des permutations.
   if (!isValidPermutation(cp, 8)) {
     throw new Error(
-      "Les coins ne forment pas une configuration valide. " +
-      "Vérifie la saisie des couleurs."
+      "Les coins ne forment pas une configuration valide. Vérifie la saisie des couleurs."
     );
   }
 
   if (!isValidPermutation(ep, 12)) {
     throw new Error(
-      "Les arêtes ne forment pas une configuration valide. " +
-      "Vérifie la saisie des couleurs."
+      "Les arêtes ne forment pas une configuration valide. Vérifie la saisie des couleurs."
     );
   }
 
-  // Vérification des dimensions.
   if (co.length !== 8 || eo.length !== 12) {
     throw new Error(
       "La structure interne du cube est incorrecte."
     );
   }
 
-  // Somme des orientations des coins : multiple de 3.
   let cornerOrientation = 0;
 
   for (const value of co) {
     if (!Number.isInteger(value) || value < 0 || value > 2) {
-      throw new Error(
-        "Orientation de coin invalide."
-      );
+      throw new Error("Orientation de coin invalide.");
     }
 
     cornerOrientation += value;
@@ -110,19 +98,15 @@ function validatePhysicalCube(cube) {
 
   if (cornerOrientation % 3 !== 0) {
     throw new Error(
-      "Cube impossible : orientation des coins incohérente. " +
-      "Vérifie les couleurs des coins."
+      "Cube impossible : orientation des coins incohérente. Vérifie les couleurs des coins."
     );
   }
 
-  // Somme des orientations des arêtes : paire.
   let edgeOrientation = 0;
 
   for (const value of eo) {
     if (!Number.isInteger(value) || value < 0 || value > 1) {
-      throw new Error(
-        "Orientation d'arête invalide."
-      );
+      throw new Error("Orientation d'arête invalide.");
     }
 
     edgeOrientation += value;
@@ -130,16 +114,13 @@ function validatePhysicalCube(cube) {
 
   if (edgeOrientation % 2 !== 0) {
     throw new Error(
-      "Cube impossible : orientation des arêtes incohérente. " +
-      "Vérifie les couleurs des arêtes."
+      "Cube impossible : orientation des arêtes incohérente. Vérifie les couleurs des arêtes."
     );
   }
 
-  // La parité des coins et des arêtes doit être identique.
   if (permutationParity(cp) !== permutationParity(ep)) {
     throw new Error(
-      "Cube impossible : les permutations des coins et des " +
-      "arêtes ne sont pas compatibles. Vérifie la saisie."
+      "Cube impossible : les permutations des coins et des arêtes ne sont pas compatibles. Vérifie la saisie."
     );
   }
 
@@ -149,9 +130,7 @@ function validatePhysicalCube(cube) {
 self.onmessage = function(event) {
   const data = event.data;
 
-  if (!data || data.type !== "solve") {
-    return;
-  }
+  if (!data || data.type !== "solve") return;
 
   if (isBusy) {
     self.postMessage({
@@ -169,24 +148,23 @@ self.onmessage = function(event) {
   try {
     const facelets = data.facelets;
 
-    // 1. Vérification de la chaîne.
-    if (
-      typeof facelets !== "string" ||
-      facelets.length !== 54
-    ) {
+    // Vérification de la longueur
+    if (typeof facelets !== "string" || facelets.length !== 54) {
       throw new Error(
         "Le cube doit contenir exactement 54 cases."
       );
     }
 
+    // Vérification des caractères
     if (/[^URFDLB]/.test(facelets)) {
       throw new Error(
         "Certaines couleurs ne sont pas reconnues."
       );
     }
 
-    // 2. Vérification des centres et du nombre de couleurs.
+    // Vérification du nombre de couleurs
     const expectedCenters = "URFDLB";
+
     const counts = {
       U: 0,
       R: 0,
@@ -209,16 +187,40 @@ self.onmessage = function(event) {
       }
     }
 
+    // Vérification des centres
     for (let i = 0; i < 6; i++) {
       if (facelets[i * 9 + 4] !== expectedCenters[i]) {
         throw new Error(
           "Le centre de la face " +
-          expectedCenters[i] + " est incorrect."
+          expectedCenters[i] +
+          " est incorrect."
         );
       }
     }
 
-    // 3. Initialisation unique du moteur.
+    // Détection d'un cube déjà résolu
+    const solvedFacelets =
+      "U".repeat(9) +
+      "R".repeat(9) +
+      "F".repeat(9) +
+      "D".repeat(9) +
+      "L".repeat(9) +
+      "B".repeat(9);
+
+    if (facelets === solvedFacelets) {
+      const elapsedTime =
+        ((Date.now() - startTime) / 1000).toFixed(2);
+
+      self.postMessage({
+        type: "success",
+        solution: "",
+        elapsedTime
+      });
+
+      return;
+    }
+
+    // Initialisation du moteur
     if (!solverInitialized) {
       sendStatus(
         "Préparation des tables du moteur...",
@@ -230,7 +232,7 @@ self.onmessage = function(event) {
       solverInitialized = true;
     }
 
-    // 4. Construction de la configuration.
+    // Analyse du cube
     sendStatus(
       "Analyse des pièces du Rubik's Cube...",
       70
@@ -238,7 +240,7 @@ self.onmessage = function(event) {
 
     const cube = Cube.fromString(facelets);
 
-    // 5. Validation physique.
+    // Vérification physique
     sendStatus(
       "Vérification des coins et des arêtes...",
       80
@@ -246,7 +248,7 @@ self.onmessage = function(event) {
 
     validatePhysicalCube(cube);
 
-    // 6. Recherche de la solution.
+    // Recherche de la solution
     sendStatus(
       "Configuration valide. Recherche de la solution...",
       90
@@ -260,7 +262,7 @@ self.onmessage = function(event) {
       );
     }
 
-    // 7. Vérification interne du résultat.
+    // Vérification de la solution
     const verificationCube = cube.clone();
 
     if (solution.trim()) {
