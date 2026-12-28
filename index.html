@@ -244,6 +244,88 @@ h2 { font-size: 19px; }
   display: none;
 }
 
+/* CAMERA */
+
+.camera-panel {
+  margin: 18px 0;
+  padding: 14px;
+  background: #172554;
+  border: 1px solid #3b82f6;
+  border-radius: 12px;
+}
+
+.camera-frame {
+  position: relative;
+  width: 100%;
+  max-width: 340px;
+  aspect-ratio: 1;
+  margin: 12px auto;
+  overflow: hidden;
+  border-radius: 10px;
+  background: #020617;
+}
+
+.camera-frame video,
+.camera-frame img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.camera-frame img {
+  display: none;
+}
+
+.camera-grid {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  grid-template-rows: repeat(3, 1fr);
+  pointer-events: none;
+}
+
+.camera-grid span {
+  border: 1px solid white;
+  background: rgba(255,255,255,.04);
+}
+
+.camera-buttons {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 9px;
+  margin-top: 12px;
+}
+
+.camera-buttons button {
+  border: 0;
+  border-radius: 8px;
+  padding: 13px 8px;
+  font-weight: bold;
+  color: white;
+  background: #2563eb;
+  cursor: pointer;
+}
+
+.camera-buttons button.secondary {
+  background: #475569;
+}
+
+.camera-buttons button:disabled {
+  opacity: .45;
+  cursor: not-allowed;
+}
+
+.camera-help {
+  color: #cbd5e1;
+  font-size: 13px;
+  line-height: 1.5;
+}
+
+#cameraCanvas {
+  display: none;
+}
+
 @media(max-width: 360px) {
   body { padding: 10px; }
   .card { padding: 11px; }
@@ -262,8 +344,7 @@ h2 { font-size: 19px; }
   <h2>Découvrons ton cube !</h2>
   <p class="small">
     Nous allons remplir les six faces de ton cube, une par une.
-    Suis simplement les instructions et touche les cases pour
-    indiquer leurs couleurs.
+    Suis les instructions et utilise la caméra ou la saisie manuelle.
   </p>
 
   <div class="progress-label">
@@ -287,9 +368,57 @@ h2 { font-size: 19px; }
     <p class="small" id="orientationHint"></p>
   </div>
 
+  <!-- CAMERA -->
+  <section class="camera-panel">
+    <h2>Photographier cette face</h2>
+
+    <p class="camera-help">
+      Place ton cube devant la caméra.
+      Aligne les neuf cases du cube avec la grille.
+      La face entière doit être visible et bien éclairée.
+    </p>
+
+    <div class="camera-frame">
+      <video id="cameraVideo" autoplay playsinline muted></video>
+      <img id="cameraPhoto" alt="Photo de la face du cube">
+
+      <div class="camera-grid" id="cameraGrid">
+        <span></span><span></span><span></span>
+        <span></span><span></span><span></span>
+        <span></span><span></span><span></span>
+      </div>
+    </div>
+
+    <canvas id="cameraCanvas"></canvas>
+
+    <div class="camera-buttons">
+      <button type="button" id="startCameraButton">
+        Ouvrir la caméra
+      </button>
+
+      <button type="button" id="captureButton" disabled>
+        Prendre la photo
+      </button>
+
+      <button type="button" class="secondary"
+        id="retakeButton" disabled>
+        Reprendre la photo
+      </button>
+
+      <button type="button" class="secondary"
+        id="stopCameraButton">
+        Fermer la caméra
+      </button>
+    </div>
+
+    <p class="camera-help" id="cameraStatus">
+      La caméra n'est pas encore ouverte.
+    </p>
+  </section>
+
   <p class="small" style="text-align:center">
-    Choisis une couleur, puis touche les cases correspondantes.
-    La case centrale est déjà renseignée.
+    Tu peux aussi choisir une couleur manuellement, puis toucher
+    les cases correspondantes. La case centrale est verrouillée.
   </p>
 
   <div class="palette" id="palette"></div>
@@ -361,7 +490,10 @@ h2 { font-size: 19px; }
 <script>
 "use strict";
 
-// Les faces sont présentées dans l'ordre attendu par CubeJS.
+// ======================================================
+// CONFIGURATION DES SIX FACES
+// ======================================================
+
 const faces = [
   {
     id: "U",
@@ -442,6 +574,7 @@ const colorToFace = {
 };
 
 const cube = {};
+
 faces.forEach(face => {
   cube[face.id] = Array(9).fill("");
   cube[face.id][4] = face.color;
@@ -453,6 +586,10 @@ let worker = null;
 let isSolving = false;
 let solveTimeout = null;
 
+// ======================================================
+// ELEMENTS HTML
+// ======================================================
+
 const $ = id => document.getElementById(id);
 
 const palette = $("palette");
@@ -460,6 +597,234 @@ const faceGrid = $("faceGrid");
 const statusBox = $("status");
 const solveProgress = $("solveProgress");
 const solutionBox = $("solution");
+
+// ======================================================
+// CAMERA
+// ======================================================
+
+let cameraStream = null;
+
+const cameraVideo = $("cameraVideo");
+const cameraPhoto = $("cameraPhoto");
+const cameraCanvas = $("cameraCanvas");
+const cameraStatus = $("cameraStatus");
+
+function stopCamera() {
+  if (cameraStream) {
+    cameraStream.getTracks().forEach(track => track.stop());
+    cameraStream = null;
+  }
+
+  cameraVideo.srcObject = null;
+  $("captureButton").disabled = true;
+}
+
+async function startCamera() {
+  try {
+    if (
+      !navigator.mediaDevices ||
+      !navigator.mediaDevices.getUserMedia
+    ) {
+      throw new Error(
+        "La caméra nécessite HTTPS et un navigateur compatible."
+      );
+    }
+
+    stopCamera();
+
+    cameraStatus.textContent = "Ouverture de la caméra...";
+
+    cameraStream = await navigator.mediaDevices.getUserMedia({
+      audio: false,
+      video: {
+        facingMode: { ideal: "environment" },
+        width: { ideal: 1280 },
+        height: { ideal: 1280 }
+      }
+    });
+
+    cameraVideo.srcObject = cameraStream;
+
+    await cameraVideo.play();
+
+    cameraVideo.style.display = "block";
+    cameraPhoto.style.display = "none";
+    $("cameraGrid").style.display = "grid";
+
+    $("captureButton").disabled = false;
+    $("retakeButton").disabled = true;
+
+    cameraStatus.textContent =
+      "Caméra ouverte. Aligne le cube avec la grille.";
+
+  } catch (error) {
+    cameraStatus.textContent =
+      "Impossible d'ouvrir la caméra : " +
+      (error.message || "autorisation refusée.");
+
+    stopCamera();
+  }
+}
+
+// Couleurs RGB de référence.
+// Elles servent à une première estimation automatique.
+const referenceRGB = {
+  W: [245, 245, 245],
+  R: [210, 25, 35],
+  G: [20, 160, 65],
+  Y: [245, 215, 20],
+  O: [245, 115, 20],
+  B: [30, 80, 190]
+};
+
+function recognizeColor(r, g, b) {
+  let bestColor = "W";
+  let bestDistance = Infinity;
+
+  for (const color in referenceRGB) {
+    const ref = referenceRGB[color];
+
+    const distance =
+      Math.pow(r - ref[0], 2) +
+      Math.pow(g - ref[1], 2) +
+      Math.pow(b - ref[2], 2);
+
+    if (distance < bestDistance) {
+      bestDistance = distance;
+      bestColor = color;
+    }
+  }
+
+  return bestColor;
+}
+
+function captureFace() {
+  if (!cameraStream || !cameraVideo.videoWidth) {
+    cameraStatus.textContent =
+      "La caméra n'est pas prête.";
+    return;
+  }
+
+  const width = cameraVideo.videoWidth;
+  const height = cameraVideo.videoHeight;
+
+  // Recadrage carré au centre de l'image.
+  const side = Math.min(width, height);
+  const sx = (width - side) / 2;
+  const sy = (height - side) / 2;
+
+  cameraCanvas.width = 900;
+  cameraCanvas.height = 900;
+
+  const ctx = cameraCanvas.getContext("2d", {
+    willReadFrequently: true
+  });
+
+  ctx.drawImage(
+    cameraVideo,
+    sx, sy, side, side,
+    0, 0, 900, 900
+  );
+
+  const face = faces[currentStep];
+
+  // Analyse des neuf cases, sauf le centre.
+  for (let i = 0; i < 9; i++) {
+    if (i === 4) continue;
+
+    const row = Math.floor(i / 3);
+    const col = i % 3;
+
+    const centerX = col * 300 + 150;
+    const centerY = row * 300 + 150;
+
+    const sample = ctx.getImageData(
+      centerX - 25,
+      centerY - 25,
+      50,
+      50
+    );
+
+    let red = 0;
+    let green = 0;
+    let blue = 0;
+
+    const pixels = sample.data.length / 4;
+
+    for (let p = 0; p < sample.data.length; p += 4) {
+      red += sample.data[p];
+      green += sample.data[p + 1];
+      blue += sample.data[p + 2];
+    }
+
+    const color = recognizeColor(
+      red / pixels,
+      green / pixels,
+      blue / pixels
+    );
+
+    cube[face.id][i] = color;
+  }
+
+  // Le centre est imposé par la face.
+  cube[face.id][4] = face.color;
+
+  cameraPhoto.src = cameraCanvas.toDataURL("image/jpeg", 0.9);
+  cameraPhoto.style.display = "block";
+  cameraVideo.style.display = "none";
+
+  $("cameraGrid").style.display = "none";
+
+  stopCamera();
+
+  $("captureButton").disabled = true;
+  $("retakeButton").disabled = false;
+
+  cameraStatus.textContent =
+    "Photo analysée ! Vérifie les couleurs dans la grille ci-dessous.";
+
+  solutionBox.style.display = "none";
+
+  drawCurrentFace();
+  drawIndicators();
+  drawAllFaces();
+
+  setStatus(
+    "Photo de la face " + face.name +
+    " analysée. Vérifie les couleurs détectées."
+  );
+}
+
+function retakePhoto() {
+  cameraPhoto.style.display = "none";
+  cameraVideo.style.display = "block";
+
+  $("retakeButton").disabled = true;
+
+  startCamera();
+}
+
+function resetCameraDisplay() {
+  stopCamera();
+
+  cameraPhoto.style.display = "none";
+  cameraVideo.style.display = "block";
+  $("cameraGrid").style.display = "grid";
+
+  $("retakeButton").disabled = true;
+
+  cameraStatus.textContent =
+    "La caméra n'est pas encore ouverte.";
+}
+
+$("startCameraButton").addEventListener("click", startCamera);
+$("captureButton").addEventListener("click", captureFace);
+$("retakeButton").addEventListener("click", retakePhoto);
+$("stopCameraButton").addEventListener("click", stopCamera);
+
+// ======================================================
+// AFFICHAGE ET SAISIE MANUELLE
+// ======================================================
 
 function setStatus(message) {
   statusBox.textContent = message;
@@ -474,6 +839,7 @@ function drawPalette() {
 
   Object.keys(colors).forEach(color => {
     const button = document.createElement("button");
+
     button.type = "button";
     button.className = "color-button";
     button.style.background = colors[color].hex;
@@ -486,6 +852,7 @@ function drawPalette() {
 
     button.addEventListener("click", () => {
       if (isSolving) return;
+
       selectedColor = color;
       drawPalette();
     });
@@ -500,6 +867,7 @@ function drawIndicators() {
 
   faces.forEach((face, index) => {
     const indicator = document.createElement("div");
+
     indicator.className = "indicator";
     indicator.textContent = face.id;
 
@@ -526,6 +894,7 @@ function drawCurrentFace() {
     "Face " + (currentStep + 1) + " sur 6";
 
   const percent = Math.round(((currentStep + 1) / 6) * 100);
+
   $("percentLabel").textContent = percent + " %";
   $("progressBar").style.width = percent + "%";
 
@@ -533,6 +902,7 @@ function drawCurrentFace() {
 
   for (let i = 0; i < 9; i++) {
     const cell = document.createElement("button");
+
     cell.type = "button";
     cell.className = "cell";
 
@@ -551,6 +921,7 @@ function drawCurrentFace() {
         if (isSolving) return;
 
         cube[face.id][i] = selectedColor;
+
         solutionBox.style.display = "none";
 
         drawCurrentFace();
@@ -583,6 +954,7 @@ function drawAllFaces() {
 
   faces.forEach((face, index) => {
     const button = document.createElement("button");
+
     button.type = "button";
     button.className = "action-button secondary full";
     button.style.margin = "5px 0";
@@ -592,6 +964,7 @@ function drawAllFaces() {
 
     button.addEventListener("click", () => {
       if (isSolving) return;
+
       currentStep = index;
       showGuide();
     });
@@ -601,18 +974,28 @@ function drawAllFaces() {
 }
 
 function showGuide() {
+  resetCameraDisplay();
+
   $("guide").style.display = "block";
   $("finalArea").style.display = "none";
+
   drawPalette();
   drawCurrentFace();
   drawAllFaces();
 }
 
 function showFinalArea() {
+  resetCameraDisplay();
+
   $("guide").style.display = "none";
   $("finalArea").style.display = "block";
+
   drawAllFaces();
 }
+
+// ======================================================
+// NAVIGATION ENTRE LES FACES
+// ======================================================
 
 $("previousButton").addEventListener("click", () => {
   if (currentStep > 0 && !isSolving) {
@@ -638,7 +1021,10 @@ $("nextButton").addEventListener("click", () => {
     showGuide();
   } else {
     showFinalArea();
-    setStatus("Les six faces sont renseignées. Vérifions ton cube.");
+
+    setStatus(
+      "Les six faces sont renseignées. Vérifions ton cube."
+    );
   }
 });
 
@@ -650,12 +1036,17 @@ $("editButton").addEventListener("click", () => {
 $("manualToggle").addEventListener("click", () => {
   const area = $("manualArea");
   const visible = area.style.display === "block";
+
   area.style.display = visible ? "none" : "block";
 
   $("manualToggle").textContent = visible
     ? "Afficher le récapitulatif des six faces"
     : "Masquer le récapitulatif";
 });
+
+// ======================================================
+// VALIDATION DU CUBE
+// ======================================================
 
 function validateCube() {
   const counts = {
@@ -666,7 +1057,10 @@ function validateCube() {
     for (let i = 0; i < 9; i++) {
       const color = cube[face.id][i];
 
-      if (!color || !Object.prototype.hasOwnProperty.call(counts, color)) {
+      if (
+        !color ||
+        !Object.prototype.hasOwnProperty.call(counts, color)
+      ) {
         return "Il manque une ou plusieurs cases sur la face " +
           face.name + ".";
       }
@@ -701,10 +1095,15 @@ function getFaceletString() {
     .join("");
 }
 
+// ======================================================
+// MOTEUR DE RÉSOLUTION
+// ======================================================
+
 function createWorker() {
   if (!worker) {
     worker = new Worker("./solver-worker.js");
   }
+
   return worker;
 }
 
@@ -721,8 +1120,10 @@ function displaySolution(algorithm) {
 
   moves.forEach((move, index) => {
     const element = document.createElement("span");
+
     element.className = "move";
     element.textContent = (index + 1) + ". " + move;
+
     container.appendChild(element);
   });
 
@@ -736,6 +1137,7 @@ function finishSolving() {
   }
 
   isSolving = false;
+
   $("solveButton").disabled = false;
   $("solveButton").textContent = "RÉSOUDRE MON RUBIK'S CUBE";
   $("editButton").disabled = false;
@@ -753,6 +1155,7 @@ function handleWorkerError(currentWorker, message) {
   worker = null;
 
   setStatus("❌ " + message);
+
   finishSolving();
 }
 
@@ -767,13 +1170,16 @@ function solveCube() {
   }
 
   isSolving = true;
+
   solutionBox.style.display = "none";
 
   $("solveButton").disabled = true;
   $("editButton").disabled = true;
+
   $("solveButton").textContent = "CALCUL EN COURS...";
 
   solveProgress.style.width = "10%";
+
   setStatus("Démarrage du moteur de résolution...");
 
   let currentWorker;
@@ -782,10 +1188,12 @@ function solveCube() {
     currentWorker = createWorker();
   } catch (error) {
     worker = null;
+
     setStatus(
       "❌ Impossible de démarrer le moteur. Vérifie que " +
       "solver-worker.js est à la racine du projet."
     );
+
     finishSolving();
     return;
   }
@@ -801,6 +1209,7 @@ function solveCube() {
     if (worker !== currentWorker) return;
 
     const data = event.data;
+
     if (!data || typeof data !== "object") return;
 
     if (data.type === "status") {
@@ -819,8 +1228,11 @@ function solveCube() {
       }
 
       solveProgress.style.width = "100%";
+
       setStatus("✅ Solution calculée avec succès !");
+
       displaySolution(data.solution);
+
       finishSolving();
     }
 
@@ -855,7 +1267,12 @@ function solveCube() {
 
 $("solveButton").addEventListener("click", solveCube);
 
+// ======================================================
+// INITIALISATION
+// ======================================================
+
 showGuide();
+
 </script>
 </body>
 </html>
