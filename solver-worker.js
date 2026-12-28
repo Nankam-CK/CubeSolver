@@ -1,17 +1,18 @@
 
 "use strict";
 
-// CubeJS 1.3.2
-importScripts(
-  "https://cdn.jsdelivr.net/npm/cubejs@1.3.2/lib/cube.js"
-);
+/*
+ * CubeSolver 3x3
+ * Moteur : min2phase.js
+ * Algorithme : Kociemba Two-Phase
+ */
 
 importScripts(
-  "https://cdn.jsdelivr.net/npm/cubejs@1.3.2/lib/solve.js"
+  "https://cdn.jsdelivr.net/gh/cs0x7f/min2phase.js@master/min2phase.js"
 );
 
-let solverInitialized = false;
 let isBusy = false;
+let solverInitialized = false;
 
 function sendStatus(message, progress) {
   self.postMessage({
@@ -21,110 +22,99 @@ function sendStatus(message, progress) {
   });
 }
 
-function isValidPermutation(values, size) {
-  if (!Array.isArray(values) && !ArrayBuffer.isView(values)) {
-    return false;
+function validateFacelets(facelets) {
+  if (typeof facelets !== "string" || facelets.length !== 54) {
+    throw new Error(
+      "La configuration doit contenir exactement 54 autocollants."
+    );
   }
 
-  if (values.length !== size) return false;
+  if (!/^[URFDLB]{54}$/.test(facelets)) {
+    throw new Error(
+      "La configuration contient des caractères inconnus."
+    );
+  }
 
-  const seen = new Set();
+  const expected = "URFDLB";
+  const counts = {
+    U: 0,
+    R: 0,
+    F: 0,
+    D: 0,
+    L: 0,
+    B: 0
+  };
 
-  for (const value of values) {
-    if (
-      !Number.isInteger(value) ||
-      value < 0 ||
-      value >= size ||
-      seen.has(value)
-    ) {
-      return false;
+  for (const letter of facelets) {
+    counts[letter]++;
+  }
+
+  for (const face of expected) {
+    if (counts[face] !== 9) {
+      throw new Error(
+        "La couleur " + face +
+        " apparaît " + counts[face] +
+        " fois au lieu de 9."
+      );
     }
-
-    seen.add(value);
   }
 
-  return seen.size === size;
-}
+  for (let i = 0; i < 6; i++) {
+    const center = facelets[i * 9 + 4];
 
-function permutationParity(values) {
-  let inversions = 0;
-
-  for (let i = 0; i < values.length; i++) {
-    for (let j = i + 1; j < values.length; j++) {
-      if (values[i] > values[j]) {
-        inversions++;
-      }
+    if (center !== expected[i]) {
+      throw new Error(
+        "Centre incorrect sur la face " + expected[i] + "."
+      );
     }
-  }
-
-  return inversions % 2;
-}
-
-function validatePhysicalCube(cube) {
-  const state = cube.toJSON();
-
-  const cp = Array.from(state.cp);
-  const co = Array.from(state.co);
-  const ep = Array.from(state.ep);
-  const eo = Array.from(state.eo);
-
-  if (!isValidPermutation(cp, 8)) {
-    throw new Error(
-      "Les coins ne forment pas une configuration valide. Vérifie la saisie des couleurs."
-    );
-  }
-
-  if (!isValidPermutation(ep, 12)) {
-    throw new Error(
-      "Les arêtes ne forment pas une configuration valide. Vérifie la saisie des couleurs."
-    );
-  }
-
-  if (co.length !== 8 || eo.length !== 12) {
-    throw new Error(
-      "La structure interne du cube est incorrecte."
-    );
-  }
-
-  let cornerOrientation = 0;
-
-  for (const value of co) {
-    if (!Number.isInteger(value) || value < 0 || value > 2) {
-      throw new Error("Orientation de coin invalide.");
-    }
-
-    cornerOrientation += value;
-  }
-
-  if (cornerOrientation % 3 !== 0) {
-    throw new Error(
-      "Cube impossible : orientation des coins incohérente. Vérifie les couleurs des coins."
-    );
-  }
-
-  let edgeOrientation = 0;
-
-  for (const value of eo) {
-    if (!Number.isInteger(value) || value < 0 || value > 1) {
-      throw new Error("Orientation d'arête invalide.");
-    }
-
-    edgeOrientation += value;
-  }
-
-  if (edgeOrientation % 2 !== 0) {
-    throw new Error(
-      "Cube impossible : orientation des arêtes incohérente. Vérifie les couleurs des arêtes."
-    );
-  }
-
-  if (permutationParity(cp) !== permutationParity(ep)) {
-    throw new Error(
-      "Cube impossible : les permutations des coins et des arêtes ne sont pas compatibles. Vérifie la saisie."
-    );
   }
 
   return true;
+}
+
+function explainSolverError(result) {
+  const match = String(result).match(/Error\s+(\d+)/i);
+
+  if (!match) {
+    return "Le moteur n'a pas trouvé de solution : " + result;
+  }
+
+  const errors = {
+    1: "Configuration incorrecte : vérifie les couleurs des autocollants.",
+    2: "Certaines arêtes sont absentes ou apparaissent plusieurs fois.",
+    3: "Orientation impossible : une arête est retournée.",
+    4: "Certains coins sont absents ou apparaissent plusieurs fois.",
+    5: "Orientation impossible : un coin est tourné.",
+    6: "Permutation impossible : deux pièces sont échangées.",
+    7: "Aucune solution trouvée dans la profondeur autorisée.",
+    8: "La limite de recherche a été dépassée."
+  };
+
+  return errors[Number(match[1])] ||
+    "Erreur inconnue du moteur : " + result;
+}
+
+function initializeSolver() {
+  if (solverInitialized) return;
+
+  sendStatus(
+    "Initialisation du nouveau moteur min2phase...",
+    20
+  );
+
+  if (
+    typeof min2phase === "undefined" ||
+    typeof min2phase.initFull !== "function" ||
+    typeof min2phase.solve !== "function"
+  ) {
+    throw new Error(
+      "Impossible de charger correctement min2phase.js."
+    );
+  }
+
+  min2phase.initFull();
+
+  solverInitialized = true;
 }
 
 self.onmessage = function(event) {
@@ -137,7 +127,6 @@ self.onmessage = function(event) {
       type: "error",
       message: "Un calcul est déjà en cours."
     });
-
     return;
   }
 
@@ -148,58 +137,14 @@ self.onmessage = function(event) {
   try {
     const facelets = data.facelets;
 
-    // Vérification de la longueur
-    if (typeof facelets !== "string" || facelets.length !== 54) {
-      throw new Error(
-        "Le cube doit contenir exactement 54 cases."
-      );
-    }
+    sendStatus(
+      "Vérification des 54 autocollants...",
+      10
+    );
 
-    // Vérification des caractères
-    if (/[^URFDLB]/.test(facelets)) {
-      throw new Error(
-        "Certaines couleurs ne sont pas reconnues."
-      );
-    }
+    validateFacelets(facelets);
 
-    // Vérification du nombre de couleurs
-    const expectedCenters = "URFDLB";
-
-    const counts = {
-      U: 0,
-      R: 0,
-      F: 0,
-      D: 0,
-      L: 0,
-      B: 0
-    };
-
-    for (let i = 0; i < 54; i++) {
-      counts[facelets[i]]++;
-    }
-
-    for (const face of expectedCenters) {
-      if (counts[face] !== 9) {
-        throw new Error(
-          "La face " + face + " apparaît " +
-          counts[face] + " fois au lieu de 9."
-        );
-      }
-    }
-
-    // Vérification des centres
-    for (let i = 0; i < 6; i++) {
-      if (facelets[i * 9 + 4] !== expectedCenters[i]) {
-        throw new Error(
-          "Le centre de la face " +
-          expectedCenters[i] +
-          " est incorrect."
-        );
-      }
-    }
-
-    // Détection d'un cube déjà résolu
-    const solvedFacelets =
+    const solved =
       "U".repeat(9) +
       "R".repeat(9) +
       "F".repeat(9) +
@@ -207,72 +152,36 @@ self.onmessage = function(event) {
       "L".repeat(9) +
       "B".repeat(9);
 
-    if (facelets === solvedFacelets) {
-      const elapsedTime =
-        ((Date.now() - startTime) / 1000).toFixed(2);
-
+    if (facelets === solved) {
       self.postMessage({
         type: "success",
         solution: "",
-        elapsedTime
+        elapsedTime: "0.00"
       });
 
       return;
     }
 
-    // Initialisation du moteur
-    if (!solverInitialized) {
-      sendStatus(
-        "Préparation des tables du moteur...",
-        20
-      );
+    initializeSolver();
 
-      Cube.initSolver();
-
-      solverInitialized = true;
-    }
-
-    // Analyse du cube
     sendStatus(
-      "Analyse des pièces du Rubik's Cube...",
-      70
+      "Analyse des coins et des arêtes...",
+      65
     );
 
-    const cube = Cube.fromString(facelets);
-
-    // Vérification physique
     sendStatus(
-      "Vérification des coins et des arêtes...",
-      80
+      "Recherche de la solution avec Kociemba...",
+      85
     );
 
-    validatePhysicalCube(cube);
+    const solution = min2phase.solve(facelets);
 
-    // Recherche de la solution
-    sendStatus(
-      "Configuration valide. Recherche de la solution...",
-      90
-    );
-
-    const solution = cube.solve();
-
-    if (typeof solution !== "string") {
-      throw new Error(
-        "Le moteur n'a pas retourné de solution valide."
-      );
-    }
-
-    // Vérification de la solution
-    const verificationCube = cube.clone();
-
-    if (solution.trim()) {
-      verificationCube.move(solution);
-    }
-
-    if (!verificationCube.isSolved()) {
-      throw new Error(
-        "La solution calculée n'a pas passé la vérification finale."
-      );
+    if (
+      typeof solution !== "string" ||
+      !solution.trim() ||
+      /^Error\s+\d+/i.test(solution.trim())
+    ) {
+      throw new Error(explainSolverError(solution));
     }
 
     const elapsedTime =
@@ -280,7 +189,7 @@ self.onmessage = function(event) {
 
     self.postMessage({
       type: "success",
-      solution,
+      solution: solution.trim(),
       elapsedTime
     });
 
@@ -289,7 +198,7 @@ self.onmessage = function(event) {
       type: "error",
       message: error && error.message
         ? error.message
-        : "Une erreur inconnue est survenue."
+        : "Erreur inconnue pendant la résolution."
     });
 
   } finally {
