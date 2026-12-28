@@ -18,10 +18,7 @@ body {
   font-family: Arial, sans-serif;
 }
 
-.container {
-  max-width: 650px;
-  margin: auto;
-}
+.container { max-width: 650px; margin: auto; }
 
 h1 {
   text-align: center;
@@ -110,9 +107,7 @@ h2 { font-size: 19px; }
   margin: 14px 0;
 }
 
-.instruction strong {
-  color: #93c5fd;
-}
+.instruction strong { color: #93c5fd; }
 
 .face-title {
   text-align: center;
@@ -178,19 +173,9 @@ h2 { font-size: 19px; }
   cursor: pointer;
 }
 
-.primary {
-  background: #2563eb;
-  color: white;
-}
-
-.secondary {
-  background: #334155;
-  color: white;
-}
-
-.full {
-  grid-column: 1 / -1;
-}
+.primary { background: #2563eb; color: white; }
+.secondary { background: #334155; color: white; }
+.full { grid-column: 1 / -1; }
 
 .action-button:disabled {
   opacity: .45;
@@ -240,11 +225,7 @@ h2 { font-size: 19px; }
   border-radius: 8px;
 }
 
-.manual-area {
-  display: none;
-}
-
-/* CAMERA */
+.manual-area { display: none; }
 
 .camera-panel {
   margin: 18px 0;
@@ -272,9 +253,7 @@ h2 { font-size: 19px; }
   object-fit: cover;
 }
 
-.camera-frame img {
-  display: none;
-}
+.camera-frame img { display: none; }
 
 .camera-grid {
   position: absolute;
@@ -307,9 +286,7 @@ h2 { font-size: 19px; }
   cursor: pointer;
 }
 
-.camera-buttons button.secondary {
-  background: #475569;
-}
+.camera-buttons button.secondary { background: #475569; }
 
 .camera-buttons button:disabled {
   opacity: .45;
@@ -322,9 +299,7 @@ h2 { font-size: 19px; }
   line-height: 1.5;
 }
 
-#cameraCanvas {
-  display: none;
-}
+#cameraCanvas { display: none; }
 
 @media(max-width: 360px) {
   body { padding: 10px; }
@@ -368,7 +343,6 @@ h2 { font-size: 19px; }
     <p class="small" id="orientationHint"></p>
   </div>
 
-  <!-- CAMERA -->
   <section class="camera-panel">
     <h2>Photographier cette face</h2>
 
@@ -392,23 +366,10 @@ h2 { font-size: 19px; }
     <canvas id="cameraCanvas"></canvas>
 
     <div class="camera-buttons">
-      <button type="button" id="startCameraButton">
-        Ouvrir la caméra
-      </button>
-
-      <button type="button" id="captureButton" disabled>
-        Prendre la photo
-      </button>
-
-      <button type="button" class="secondary"
-        id="retakeButton" disabled>
-        Reprendre la photo
-      </button>
-
-      <button type="button" class="secondary"
-        id="stopCameraButton">
-        Fermer la caméra
-      </button>
+      <button type="button" id="startCameraButton">Ouvrir la caméra</button>
+      <button type="button" id="captureButton" disabled>Prendre la photo</button>
+      <button type="button" class="secondary" id="retakeButton" disabled>Reprendre la photo</button>
+      <button type="button" class="secondary" id="stopCameraButton">Fermer la caméra</button>
     </div>
 
     <p class="camera-help" id="cameraStatus">
@@ -422,19 +383,12 @@ h2 { font-size: 19px; }
   </p>
 
   <div class="palette" id="palette"></div>
-
   <div class="grid" id="faceGrid"></div>
-
   <p class="small" id="faceCount" style="text-align:center"></p>
 
   <div class="actions">
-    <button class="action-button secondary" id="previousButton">
-      ← Précédent
-    </button>
-
-    <button class="action-button primary" id="nextButton">
-      Suivant →
-    </button>
+    <button class="action-button secondary" id="previousButton">← Précédent</button>
+    <button class="action-button primary" id="nextButton">Suivant →</button>
   </div>
 </section>
 
@@ -447,16 +401,13 @@ h2 { font-size: 19px; }
   <button class="action-button primary full" id="solveButton">
     RÉSOUDRE MON RUBIK'S CUBE
   </button>
-  <button class="action-button secondary full" id="editButton"
-    style="margin-top:10px">
+  <button class="action-button secondary full" id="editButton" style="margin-top:10px">
     Modifier les faces
   </button>
 </section>
 
 <div class="manual-toggle">
-  <button id="manualToggle">
-    Afficher le récapitulatif des six faces
-  </button>
+  <button id="manualToggle">Afficher le récapitulatif des six faces</button>
 </div>
 
 <section class="card manual-area" id="manualArea">
@@ -467,9 +418,7 @@ h2 { font-size: 19px; }
   <div id="allFaces"></div>
 </section>
 
-<div class="status" id="status">
-  En attente de la saisie du cube.
-</div>
+<div class="status" id="status">En attente de la saisie du cube.</div>
 
 <div class="progress">
   <div class="progress-bar" id="solveProgress"></div>
@@ -644,7 +593,6 @@ async function startCamera() {
     });
 
     cameraVideo.srcObject = cameraStream;
-
     await cameraVideo.play();
 
     cameraVideo.style.display = "block";
@@ -666,8 +614,6 @@ async function startCamera() {
   }
 }
 
-// Couleurs RGB de référence.
-// Elles servent à une première estimation automatique.
 const referenceRGB = {
   W: [245, 245, 245],
   R: [210, 25, 35],
@@ -700,15 +646,13 @@ function recognizeColor(r, g, b) {
 
 function captureFace() {
   if (!cameraStream || !cameraVideo.videoWidth) {
-    cameraStatus.textContent =
-      "La caméra n'est pas prête.";
+    cameraStatus.textContent = "La caméra n'est pas prête.";
     return;
   }
 
   const width = cameraVideo.videoWidth;
   const height = cameraVideo.videoHeight;
 
-  // Recadrage carré au centre de l'image.
   const side = Math.min(width, height);
   const sx = (width - side) / 2;
   const sy = (height - side) / 2;
@@ -728,7 +672,6 @@ function captureFace() {
 
   const face = faces[currentStep];
 
-  // Analyse des neuf cases, sauf le centre.
   for (let i = 0; i < 9; i++) {
     if (i === 4) continue;
 
@@ -766,7 +709,6 @@ function captureFace() {
     cube[face.id][i] = color;
   }
 
-  // Le centre est imposé par la face.
   cube[face.id][4] = face.color;
 
   cameraPhoto.src = cameraCanvas.toDataURL("image/jpeg", 0.9);
@@ -800,7 +742,6 @@ function retakePhoto() {
   cameraVideo.style.display = "block";
 
   $("retakeButton").disabled = true;
-
   startCamera();
 }
 
@@ -1159,6 +1100,10 @@ function handleWorkerError(currentWorker, message) {
   finishSolving();
 }
 
+// ======================================================
+// RESOLUTION AVEC DIAGNOSTIC
+// ======================================================
+
 function solveCube() {
   if (isSolving) return;
 
@@ -1181,6 +1126,17 @@ function solveCube() {
   solveProgress.style.width = "10%";
 
   setStatus("Démarrage du moteur de résolution...");
+
+  // Construction de la configuration envoyée au moteur.
+  const facelets = getFaceletString();
+
+  // DIAGNOSTIC TEMPORAIRE :
+  // Affiche les 54 lettres réellement transmises à CubeJS.
+  alert(
+    "Configuration envoyée au moteur :\n\n" +
+    facelets +
+    "\n\nLongueur : " + facelets.length
+  );
 
   let currentWorker;
 
@@ -1261,7 +1217,7 @@ function solveCube() {
 
   currentWorker.postMessage({
     type: "solve",
-    facelets: getFaceletString()
+    facelets: facelets
   });
 }
 
